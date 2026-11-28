@@ -948,7 +948,7 @@ html.gate-lock #gate-out{display:none}
 <section class="page" data-view="historial" hidden>
   <div class="card">
     <div class="card-head"><h2><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg></span>Historial por sesión</h2>
-      <div class="row"><div class="tabs" id="hFilter"></div><button class="btn sm cyan" id="manualBtn">＋ Registrar sesión</button><button class="btn sm" id="fillBtn" title="Carga las Team Room de los días hábiles que faltan en el historial">⟲ Completar mes</button><button class="btn sm green" id="histXls">⇩ Descargar base</button></div>
+      <div class="row"><div class="tabs" id="hFilter"></div><button class="btn sm cyan" id="manualBtn">＋ Registrar sesión</button><button class="btn sm green" id="histXls">⇩ Descargar base</button></div>
     </div>
     <div class="card-body grid">
       <div class="stats" id="stats"></div>
@@ -2249,19 +2249,17 @@ function kpisDelDia(t, iso) {
     return { nombre: nombreCompleto(k), cat: k.cat, un: k.un, target: k.tgt?.w || "", trigger: k.trg?.w || "", dia: xd?.w || "", sem: xs?.w || "", mes: xm?.w || "", estado: estado(k, xd), estSem: estado(k, xs), estMes: estado(k, xm) }; });
   return { kp, m };
 }
-$("#fillBtn").onclick = async () => {
+async function completarMes() {
   const t = (cfg.turnos.find(x => /tarde/i.test(x.n)) || {}).n || turnoSel();
   const hasta = new Date(); hasta.setDate(hasta.getDate() - 1);
   const desde = new Date(hasta); desde.setMonth(desde.getMonth() - 1); desde.setDate(desde.getDate() + 1);
   const ya = new Set(todasSesiones().filter(s => s.turno === t).map(s => s.fecha));
   const dias = [];
   for (const d = new Date(desde); d <= hasta; d.setDate(d.getDate() + 1)) { const iso = isoDate(d), w = d.getDay(); if (w >= 1 && w <= 5 && !FERIADOS.includes(iso) && !ya.has(iso)) dias.push(iso); }
-  if (!dias.length) { toast(`El historial del turno ${t} ya está completo del ${dm(isoDate(desde))} al ${dm(isoDate(hasta))}`); return; }
-  if (!(await confirmBox("Completar historial", `Se cargan ${dias.length} Team Room del turno ${t} (lunes a viernes, sin feriados) del ${dm(isoDate(desde))} al ${dm(isoDate(hasta))}, con los KPIs de cada día del Excel. Focos (los habituales del turno) y presentes van de ejemplo.`, "Cargar"))) return;
+  if (!dias.length) return;
   const cnt = {}; todasSesiones().filter(s => s.turno === t && s.lider).forEach(s => cnt[s.lider] = (cnt[s.lider] || 0) + 1);
   const lider = liderDe(t) || Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
   let ok = 0, local = 0;
-  toast(`Cargando ${dias.length} sesiones…`);
   for (const iso of dias) {
     const r = rnd(iso + t), pick = a => a[Math.floor(r() * a.length)];
     const saf = ["Interacción hombre–máquina", "Uso de EPPs", "Sendas peatonales", "Actos / condiciones inseguras", "Alerta de seguridad"].sort(() => r() - .5).slice(0, 2);
@@ -2272,9 +2270,18 @@ $("#fillBtn").onclick = async () => {
       kpis: kp, diaDatos: m ? iso : "", fuente: m ? m.archivo : "", origen: "carga retroactiva", creado: Date.now() + ok + local };
     (await addSession(s, true)) ? ok++ : local++;
   }
-  toast(local && dbRef ? `Se cargaron ${ok} en la base compartida y ${local} quedaron en esta compu (se suben solas)` : `Listo: ${ok} Team Room cargadas en el historial`);
-  hTurno = t; renderHist();
-};
+  toast(`Historial completado: ${dias.length} Team Room del turno ${t}`);
+  renderHist();
+}
+/* se completa solo una vez, cuando entra el Admin con la base y los meses ya cargados */
+let autoFillRan = false;
+const autoFillT = setInterval(() => {
+  if (autoFillRan) return clearInterval(autoFillT);
+  if (store !== "db" || !sbAdmin || !Object.keys(meses).length || cfgBusy || cfgPending) return;
+  autoFillRan = true; clearInterval(autoFillT);
+  if (cfg.histAuto) return;
+  cfg.histAuto = Date.now(); saveCfg(); completarMes();
+}, 4000);
 function renderLideres() { const ls = [...new Set(sessions.map(s => s.lider).filter(Boolean))]; $("#lideres").innerHTML = ls.map(l => `<option value="${esc(l)}">`).join(""); }
 $("#manualBtn").onclick = () => { const d = new Date(); optList($("#mTurno"), tNames(), turnoSel()); $("#mFecha").value = `${today()}T${pad(d.getHours())}:${pad(d.getMinutes())}`; $("#mLider").value = sess.lider; $("#mPres").value = ""; $("#mFocos").value = focosTxt().join(", "); $("#mNotas").value = ""; $("#manualDlg").showModal(); };
 $("#manualForm").onsubmit = async e => {
