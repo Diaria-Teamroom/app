@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Diaria | Team Room · Depósito</title>
+<script>try{if(JSON.parse(localStorage.getItem("seg_theme"))==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700;800;900&family=Saira:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
@@ -481,6 +482,115 @@ dialog h2{font-size:22px;color:#8baadd;margin-bottom:6px}
   .copy h1{font-size:76px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ================= TEMA CLARO (botón ☀ Claro / ☾ Oscuro, igual que Seguridad) ================= */
+.thbtn{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font-family:var(--body);font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap}
+.thbtn:hover{border-color:var(--cyan)}
+:root[data-theme="light"]{
+  --bg:#eef2f8; --nav:#ffffff; --panel:#ffffff; --panel2:#f4f7fc; --panel3:#e3eaf4;
+  --line:#dde5f0; --line2:#cfd9e8; --text:#0d1726; --muted:#46566f; --dim:#6f7f98;
+  --cyan:#0a86a8; --blue:#1f6fd1; --green:#14a05c; --red:#e03a44; --orange:#d9690b; --amber:#b77a00;
+  color-scheme:light;
+}
+:root[data-theme="light"] header{box-shadow:0 1px 0 var(--line),0 4px 14px #0d17260d}
+:root[data-theme="light"] .brand{border-right-color:var(--line2)}
+:root[data-theme="light"] .brand b{color:var(--blue)}
+:root[data-theme="light"] .brand small{color:var(--dim)}
+:root[data-theme="light"] nav button{color:#6a7a93}
+:root[data-theme="light"] nav button:hover{color:var(--text)}
+:root[data-theme="light"] nav button[aria-selected="true"]{background:#e6f3fb;border-color:#9fd3e6;color:var(--cyan);box-shadow:none}
+:root[data-theme="light"] nav button[aria-selected="true"] .nav-ic{filter:none}
+:root[data-theme="light"] .card{box-shadow:0 1px 3px #0d17260f}
+:root[data-theme="light"] .card-head h2,:root[data-theme="light"] dialog h2,:root[data-theme="light"] .why b,:root[data-theme="light"] .vr span{color:#33507d}
+:root[data-theme="light"] .ico{background:#e6f3fb;border-color:#9fd3e6}
+:root[data-theme="light"] label.f>span,:root[data-theme="light"] .lab{color:#5a6f92}
+:root[data-theme="light"] input:focus,:root[data-theme="light"] select:focus,:root[data-theme="light"] textarea:focus{box-shadow:0 0 0 3px #0a86a822}
+/* botones */
+:root[data-theme="light"] .btn{color:#33507d}
+:root[data-theme="light"] .btn:hover{filter:brightness(.97)}
+:root[data-theme="light"] .btn.cyan{background:#e6f3fb;color:#065f78;box-shadow:none}
+:root[data-theme="light"] .btn.solid{color:#fff;box-shadow:none}
+:root[data-theme="light"] .btn.green{background:#e3f6ec;color:#0c6b3d}
+:root[data-theme="light"] .btn.orange{background:#fdeedd;color:#8a4205}
+:root[data-theme="light"] .btn.red{background:#fde6e7;color:#a3222a}
+/* inicio */
+:root[data-theme="light"] .home{border-color:var(--line2);background:radial-gradient(circle at 78% 12%,#d9ecfb 0,transparent 34%),linear-gradient(135deg,#ffffff,#eef2f8 60%)}
+:root[data-theme="light"] .home::before{background:repeating-linear-gradient(0deg,transparent 0 49px,#0d17260a 50px),repeating-linear-gradient(90deg,transparent 0 49px,#0d172607 50px)}
+:root[data-theme="light"] .copy h1{color:var(--text)}
+:root[data-theme="light"] .copy h1 span{-webkit-text-stroke:2px var(--cyan);text-shadow:none}
+:root[data-theme="light"] .copy h1.duo span.w{color:var(--text)}
+:root[data-theme="light"] .copy p{color:var(--muted)}
+:root[data-theme="light"] .step:hover{border-color:#9fd3e6}
+/* config */
+:root[data-theme="light"] .opt{color:#4a6390}
+:root[data-theme="light"] .opt:hover{border-color:#9fb4d4}
+:root[data-theme="light"] .opt[aria-pressed="true"]{background:#e8f1fd;color:var(--blue);box-shadow:none}
+:root[data-theme="light"] .pilar{--c:#d63b4b}
+:root[data-theme="light"] .pilar.cal{--c:#0b86c9}
+:root[data-theme="light"] .pilar.peo{--c:#13a05a}
+:root[data-theme="light"] .pilar.eq{--c:#d9690b}
+:root[data-theme="light"] .pilar h4{text-shadow:none}
+:root[data-theme="light"] .pilar h4::before{box-shadow:none}
+:root[data-theme="light"] .chip{background:linear-gradient(180deg,rgba(var(--rgb),.06),#fff);color:#46566f}
+:root[data-theme="light"] .chip[aria-pressed="true"]{color:#0d1726;background:rgba(var(--rgb),.18);box-shadow:0 0 0 1px var(--c)}
+:root[data-theme="light"] .count,:root[data-theme="light"] .pill.c,:root[data-theme="light"] .ok-note,:root[data-theme="light"] .toast{background:#e6f3fb;border-color:#9fd3e6;color:#065f78;box-shadow:none}
+/* tablero / KPIs */
+:root[data-theme="light"] .pill{color:var(--muted)}
+:root[data-theme="light"] .clock,:root[data-theme="light"] .clock.warn,:root[data-theme="light"] .clock.over{text-shadow:none}
+:root[data-theme="light"] .kn,:root[data-theme="light"] .vr.real b,:root[data-theme="light"] .tb.main b,:root[data-theme="light"] .kpi .val{text-shadow:none}
+:root[data-theme="light"] .kn.c-sd,:root[data-theme="light"] .c-sd,:root[data-theme="light"] .kb2 b,:root[data-theme="light"] .kpi .nm,:root[data-theme="light"] .trat,:root[data-theme="light"] .pick,:root[data-theme="light"] .gl,:root[data-theme="light"] .matrix td.nm{color:var(--text)}
+:root[data-theme="light"] .kpi .tg b{color:var(--muted)}
+:root[data-theme="light"] .vr,:root[data-theme="light"] .tb,:root[data-theme="light"] .zc,:root[data-theme="light"] .kpi .per div{background:var(--panel2);color:var(--text)}
+:root[data-theme="light"] .vr.real{background:color-mix(in srgb,var(--s) 9%,#fff)}
+:root[data-theme="light"] .tb.main{background:color-mix(in srgb,var(--s) 8%,#fff)}
+:root[data-theme="light"] .kpi{box-shadow:0 1px 3px #0d17260f}
+:root[data-theme="light"] .kpi::before{box-shadow:none}
+:root[data-theme="light"] .kpi.adf{box-shadow:0 0 0 1px #e03a4426}
+:root[data-theme="light"] .kpi[data-zoom]:hover,:root[data-theme="light"] .strip .dc.sem,:root[data-theme="light"] .mes-chip.on{border-color:#9fd3e6}
+:root[data-theme="light"] .trat[aria-pressed="true"],:root[data-theme="light"] .pick[aria-pressed="true"]{border-color:#8fd3ae;background:#e3f6ec}
+:root[data-theme="light"] .trat[aria-pressed="true"] .bx{color:#fff}
+/* indicadores */
+:root[data-theme="light"] .drop{background:#f2f9fd;border-color:#9fd3e6;color:#065f78}
+:root[data-theme="light"] .drop.over{box-shadow:0 0 0 3px #0a86a822}
+:root[data-theme="light"] .badge.ex{background:#fdeedd;color:#8a4205}
+:root[data-theme="light"] .badge.xl{background:#e3f6ec;color:#0c6b3d}
+:root[data-theme="light"] .tab{color:#4a6390}
+:root[data-theme="light"] .tab[aria-selected="true"]{background:#e8f1fd;color:var(--blue)}
+/* asistencia */
+:root[data-theme="light"] .qrbox{box-shadow:0 2px 14px #0d17261a;border:1px solid var(--line)}
+/* gestión */
+:root[data-theme="light"] .gl::before{opacity:.1}
+:root[data-theme="light"] .gl::after{box-shadow:none}
+:root[data-theme="light"] .tool[aria-pressed="true"]{background:#e6f3fb;box-shadow:none}
+:root[data-theme="light"] .prefill{background:#fdf1e3;border-color:#f0b77a;color:#8a4205}
+:root[data-theme="light"] .why.root input{border-color:#f0b77a}
+/* matriz diaria */
+:root[data-theme="light"] .matrix thead th,:root[data-theme="light"] .matrix thead th.s2{background:#e9eff7}
+:root[data-theme="light"] .matrix th.hl,:root[data-theme="light"] .matrix th.sh,:root[data-theme="light"] .matrix td.sc,:root[data-theme="light"] .strip .dc.sem,:root[data-theme="light"] .mes-chip.on{background:#e6f3fb}
+:root[data-theme="light"] .matrix td.p.hl{background:#e6f3fb88}
+:root[data-theme="light"] .matrix th.mh,:root[data-theme="light"] .matrix td.mc{background:#edf2fc}
+:root[data-theme="light"] .matrix th.mh{color:var(--blue)}
+:root[data-theme="light"] .matrix td.cat{background:#f4f7fc}
+:root[data-theme="light"] .matrix tr.kr:hover td:not(.cat),:root[data-theme="light"] .matrix tr.kr:hover td.s2,:root[data-theme="light"] .matrix tr.open td.s2,:root[data-theme="light"] .matrix tr.open td:not(.cat){background:#eaf3fb}
+:root[data-theme="light"] .matrix tr.det td{background:#f7fafd}
+/* gráfico grande */
+:root[data-theme="light"] .zc.main.c-ok{border-color:#8fd3ae;background:#e3f6ec}
+:root[data-theme="light"] .zc.main.c-adf{border-color:#f2a3a8;background:#fde6e7}
+:root[data-theme="light"] .zoomdlg{box-shadow:0 10px 40px #0d172626}
+/* flotante y diálogos */
+:root[data-theme="light"] .floating{background:#fff;box-shadow:0 6px 24px #0d172626}
+:root[data-theme="light"] .dot{box-shadow:none}
+:root[data-theme="light"] dialog::backdrop{background:#0d172666}
+:root[data-theme="light"] .seg-frame{background:var(--bg)}
+/* colores fijos que dibujan los gráficos (SVG) */
+:root[data-theme="light"] [stroke="#263958"],:root[data-theme="light"] [stroke="#1d2d47"]{stroke:#dde5f0}
+:root[data-theme="light"] [fill="#0d1a2e"]{fill:#eef3f9}
+:root[data-theme="light"] [fill="#0a1526"]{fill:#f8fafd}
+:root[data-theme="light"] [stroke="#16dcf7"]{stroke:#0a86a8}
+:root[data-theme="light"] [stroke="#ffc000"]{stroke:#c98a00}
+:root[data-theme="light"] [stroke="#050b16"]{stroke:#fff}
+:root[data-theme="light"] [style*="fill:#16dcf7"]{fill:#0a86a8!important}
+:root[data-theme="light"] [style*="fill:#edf5ff"]{fill:#0d1726!important}
+:root[data-theme="light"] [style*="background:#16dcf7"]{background:#0a86a8!important}
 </style>
 </head>
 <body>
@@ -560,6 +670,7 @@ html.gate-lock #gate-out{display:none}
       <button role="tab" data-v="indicadores"><span class="nav-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/><path d="M16 9l3-3 2 2"/></svg></span><span>Indicadores</span></button>
     </nav>
     <div class="hclock"><b id="hTime">--:--</b><span>Turno en curso: <i id="hTurno">–</i></span></div>
+    <button type="button" class="thbtn" id="themeBtn" title="Cambiar tema claro / oscuro">☀ Claro</button>
   </div>
 </header>
 
@@ -2270,6 +2381,15 @@ go((location.hash || "").slice(1) || LS.get("tab", "inicio"));
 (function(){var sec=document.querySelector('section[data-view="seguridad"]'),f=document.getElementById('segFrame');if(!sec||!f)return;
  function load(){if(!sec.hidden&&!f.getAttribute('src'))f.setAttribute('src',f.dataset.src)}
  new MutationObserver(load).observe(sec,{attributes:true,attributeFilter:['hidden']});load();})();
+</script>
+<script>
+/* tema claro / oscuro — comparte la preferencia con el tablero de Seguridad */
+(function(){var K="seg_theme",b=document.getElementById("themeBtn"),root=document.documentElement;
+ function apply(t){if(t==="light")root.dataset.theme="light";else delete root.dataset.theme;if(b)b.textContent=t==="light"?"☾ Oscuro":"☀ Claro";}
+ function get(){try{return JSON.parse(localStorage.getItem(K))||"dark"}catch(e){return "dark"}}
+ if(b)b.onclick=function(){var t=root.dataset.theme==="light"?"dark":"light";try{localStorage.setItem(K,JSON.stringify(t))}catch(e){}apply(t)};
+ addEventListener("storage",function(e){if(e.key===K)apply(get())});
+ apply(get());})();
 </script>
 </body>
 </html>

@@ -652,6 +652,7 @@ $$(".sb-btn").forEach(b => b.onclick = () => go(b.dataset.v));
 function setTheme(t) { document.documentElement.dataset.theme = t; $("#themeBtn").textContent = t === "light" ? "☾ Oscuro" : "☀ Claro"; LS.set("theme", t); }
 $("#themeBtn").onclick = () => { setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light"); heat(filt()); };
 setTheme(LS.get("theme", "dark"));
+addEventListener("storage", e => { if (e.key === "seg_theme") { const t = LS.get("theme", "dark"); if (document.documentElement.dataset.theme !== t) { setTheme(t); heat(filt()); } } });
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => trendChart(filt()), 150); });
 fillFilters(); render(); go(LS.get("view", "resumen"));
 </script>
