@@ -948,7 +948,7 @@ html.gate-lock #gate-out{display:none}
 <section class="page" data-view="historial" hidden>
   <div class="card">
     <div class="card-head"><h2><span class="ico"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg></span>Historial por sesión</h2>
-      <div class="row"><div class="tabs" id="hFilter"></div><button class="btn sm cyan" id="manualBtn">＋ Registrar sesión</button><button class="btn sm green" id="histXls">⇩ Descargar base</button></div>
+      <div class="row"><div class="tabs" id="hFilter"></div><button class="btn sm cyan" id="manualBtn">＋ Registrar sesión</button><button class="btn sm" id="fillBtn" title="Carga las Team Room de los días hábiles que faltan en el historial">⟲ Completar mes</button><button class="btn sm green" id="histXls">⇩ Descargar base</button></div>
     </div>
     <div class="card-body grid">
       <div class="stats" id="stats"></div>
@@ -1064,7 +1064,7 @@ const FOCOS = {
   saf: { t: "Safety", items: ["Interacción hombre–máquina", "Velocidad de autoelevadores", "Uso de EPPs", "Bloqueo y etiquetado", "Estiba y altura de pallets", "Sendas peatonales", "Alerta de seguridad", "Actos / condiciones inseguras"] },
   eq:  { t: "Equipos", items: ["Checklist de autoelevadores", "Carga de baterías", "Averías / mantenimiento", "Disponibilidad de flota", "Sustentabilidad"] },
   cal: { t: "Calidad y servicio", items: ["Confiabilidad de inventario", "Errores de armado", "Roturas", "FEFO y vencimientos", "Eficiencia de carga", "Rondas de calidad", "Horario de entrega de pedidos"] },
-  peo: { t: "People", items: ["Principios", "5S", "Ausentismo", "Horas extras", "Capacitación / matriz", "Reconocimientos"] }
+  peo: { t: "People", items: ["Principios", "5S", "Ausentismo", "Cambio de turno", "Horas extras", "Capacitación / matriz", "Reconocimientos"] }
 };
 const PROCESOS = ["Recepción", "Almacenaje", "Prepicking / reapro", "Voice picking", "Clasificación de envases", "Carga", "Descarga", "Inventario", "Calidad", "Autoelevadores"];
 const DEFAULT_CFG = {
@@ -1214,7 +1214,7 @@ async function initStore() {
   const db = await cap("db"); if (!db) return;
   try {
     dbRef = { db, ses: db.collection("sesiones") };
-    dbRef.ses.onSnapshot(snap => { store = "db"; sessions = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderHist(); renderLideres(); }, () => { dbRef = null; store = "local"; });
+    dbRef.ses.onSnapshot(snap => { store = "db"; sessions = snap.docs.map(d => ({ id: d.id, ...d.data() })); renderHist(); renderLideres(); subirPendientes(); }, () => { dbRef = null; store = "local"; });
     db.collection("config").doc("main").onSnapshot(s => {
       const d = s.data(); if (!d) { writeCfg(); return; }
       if (cfgBusy || cfgPending) return;                       // hay un cambio local guardándose: no lo pisa
@@ -2180,12 +2180,25 @@ $("#adfXls").onclick = () => xlDescargar("adf", adfCells, `ADF_Deposito_${v("adf
 
 /* ================== historial ================== */
 let hTurno = "Todos";
-async function addSession(s) {
-  if (dbRef) { try { await dbRef.ses.add(s); return; } catch (e) { toast("No se pudo guardar en la base compartida; quedó en este navegador"); } }
-  s.id = "s" + Date.now(); sessions.push(s); LS.set("sessions", sessions); renderHist(); renderLideres();
+/* sesiones que no se pudieron subir a la base compartida: quedan guardadas acá y se reintentan solas */
+let pendientes = LS.get("sesPend", []);
+async function addSession(s, quiet) {
+  if (dbRef) { try { await dbRef.ses.add(s); return true; } catch (e) { if (!quiet) toast("No se pudo guardar en la base compartida (" + ((e && (e.message || e.code)) || "sin conexión") + "). Quedó en esta compu y se vuelve a intentar sola."); } }
+  s.id = s.id || "p" + Date.now() + Math.random().toString(36).slice(2, 5);
+  if (dbRef) { pendientes.push(s); LS.set("sesPend", pendientes); } else { sessions.push(s); LS.set("sessions", sessions); }
+  renderHist(); renderLideres(); return false;
 }
+let subiendo = false;
+async function subirPendientes() {
+  if (subiendo || !dbRef || !pendientes.length) return; subiendo = true;
+  try { for (const s of [...pendientes]) { const { id, ...d } = s; try { await dbRef.ses.add(d); pendientes = pendientes.filter(x => x.id !== id); LS.set("sesPend", pendientes); } catch (e) { break; } } }
+  finally { subiendo = false; renderHist(); }
+}
+setInterval(subirPendientes, 60000);
+const todasSesiones = () => store === "db" ? [...sessions, ...pendientes.filter(p => !sessions.some(x => x.creado === p.creado && x.turno === p.turno))] : sessions;
 async function delSession(id) {
   if (!(await confirmBox("Eliminar sesión", "Se borra del historial.", "Eliminar"))) return;
+  if (pendientes.some(p => p.id === id)) { pendientes = pendientes.filter(p => p.id !== id); LS.set("sesPend", pendientes); renderHist(); return; }
   if (store === "db" && dbRef) { try { await dbRef.ses.doc(id).delete(); } catch (e) { toast("No tenés permiso para borrar esta sesión"); } return; }
   sessions = sessions.filter(s => s.id !== id); LS.set("sessions", sessions); renderHist();
 }
@@ -2193,7 +2206,7 @@ const sortKey = s => (s.fecha || "") + (s.hora || "");
 function renderHist() {
   $("#hFilter").innerHTML = ["Todos", ...tNames()].map(t => `<button class="tab" style="min-height:34px;padding:0 12px;font-size:13px" aria-selected="${hTurno === t}" data-t="${esc(t)}">${esc(t)}</button>`).join("");
   $$("#hFilter .tab").forEach(b => b.onclick = () => { hTurno = b.dataset.t; renderHist(); });
-  const list = sessions.filter(s => hTurno === "Todos" || s.turno === hTurno).sort((a, b) => sortKey(b).localeCompare(sortKey(a)));
+  const list = todasSesiones().filter(s => hTurno === "Todos" || s.turno === hTurno).sort((a, b) => sortKey(b).localeCompare(sortKey(a)));
     const pres = list.filter(s => s.presentes != null), allK = list.flatMap(s => s.kpis || []).filter(k => k.estado && k.estado !== "sd"), okK = allK.filter(k => k.estado === "ok").length;
   $("#stats").innerHTML = `<div class="stat"><b>${list.length}</b><span>Sesiones</span></div><div class="stat"><b>${(() => { const w = list.filter(s => (s.focos || []).length); return w.length ? Math.round(w.reduce((a, s) => a + (s.tratados || []).length / s.focos.length, 0) / w.length * 100) + "%" : "–"; })()}</b><span>Focos tratados</span></div><div class="stat"><b>${pres.length ? Math.round(pres.reduce((a, s) => a + s.presentes, 0) / pres.length) : "–"}</b><span>Presentes promedio</span></div><div class="stat"><b>${allK.length ? Math.round(okK / allK.length * 100) + "%" : "–"}</b><span>KPIs del día en target</span></div>`;
   renderChart(list.slice(0, 20).reverse());
@@ -2201,7 +2214,7 @@ function renderHist() {
     const [, m, d] = (s.fecha || "--").split("-");
     const k = (s.kpis || []).map(x => `<span class="pill" style="padding:2px 9px;font-size:12px" title="${esc(x.nombre)}"><i class="dotk" style="background:${colorEst(x.estado || "sd")}"></i>${esc(x.nombre.length > 28 ? x.nombre.slice(0, 27) + "…" : x.nombre)} <b>${esc(x.dia || "–")}</b></span>`).join("");
     return `<div class="hs"><div class="d"><b>${esc(d || "–")}/${esc(m || "")}</b>${esc((s.dia || "").slice(0, 3))} ${esc(s.hora || "")}</div>
-      <div class="m"><b>Turno ${esc(s.turno)} · ${esc(s.lider)}</b><div>${(s.focos || []).length ? esc(s.focos.join(" · ")) : "Sin focos"}${s.presentes != null ? ` · ${esc(s.presentes)} presentes` : ""}${(s.tratados || []).length ? ` · ${s.tratados.length}/${s.focos.length} tratados` : ""}${s.diaDatos ? ` · KPIs del ${esc(dm(s.diaDatos))}` : ""}</div>${s.notas ? `<div>${esc(s.notas)}</div>` : ""}${k ? `<div class="k">${k}</div>` : ""}</div>
+      <div class="m"><b>Turno ${esc(s.turno)} · ${esc(s.lider)}</b>${pendientes.some(p => p.id === s.id) ? ` <span class="pill" style="padding:1px 8px;font-size:11.5px;color:var(--orange)">pendiente de subir</span>` : ""}<div>${(s.focos || []).length ? esc(s.focos.join(" · ")) : "Sin focos"}${s.presentes != null ? ` · ${esc(s.presentes)} presentes` : ""}${(s.tratados || []).length ? ` · ${s.tratados.length}/${s.focos.length} tratados` : ""}${s.diaDatos ? ` · KPIs del ${esc(dm(s.diaDatos))}` : ""}</div>${s.notas ? `<div>${esc(s.notas)}</div>` : ""}${k ? `<div class="k">${k}</div>` : ""}</div>
       <div class="t"><button class="x" style="margin-top:6px;margin-left:auto" title="Eliminar sesión" data-id="${esc(s.id)}">×</button></div></div>`;
   }).join("") : `<div class="empty">Todavía no hay sesiones finalizadas. Al finalizar una Team Room aparece acá con sus KPIs.</div>`;
   $$("#hList [data-id]").forEach(b => b.onclick = () => delSession(b.dataset.id));
@@ -2219,13 +2232,48 @@ function renderChart(list) {
   $("#hChart").innerHTML = `<div style="overflow-x:auto"><svg class="chart" viewBox="0 0 ${W} ${H}" style="min-width:420px" role="img" aria-label="KPIs en target por sesión">${g}</svg></div><div class="row" style="gap:6px;margin-top:6px">${[["ok", "Cumple"], ["adf", "No cumple"], ["sd", "Sin target"]].map(([e, l]) => `<span class="pill" style="padding:2px 9px;font-size:12px"><i class="dotk" style="background:${colorEst(e)}"></i>${l}</span>`).join(" ")}</div>`;
 }
 $("#histXls").onclick = () => {
-  if (!sessions.length) { toast("No hay sesiones para descargar"); return; }
-  const ss = [...sessions].sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+  if (!todasSesiones().length) { toast("No hay sesiones para descargar"); return; }
+  const ss = [...todasSesiones()].sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
   const r1 = [["Fecha", "Hora", "Día", "Turno", "Líder", "Presentes", "Focos", "Focos tratados", "Notas", "Día de los KPIs", "Archivo", "Origen"],
     ...ss.map(s => [s.fecha, s.hora || "", s.dia || "", s.turno, s.lider, s.presentes ?? "", (s.focos || []).join(", "), (s.tratados || []).join(", "), s.notas || "", s.diaDatos || "", s.fuente || "", s.origen || ""])];
   const r2 = [["Fecha sesión", "Turno", "Líder", "Día KPI", "Categoría", "KPI", "UN", "Target", "Trigger", "Día", "Semana", "Mes", "Estado día"], ...ss.flatMap(s => (s.kpis || []).map(k => [s.fecha, s.turno, s.lider, s.diaDatos || "", k.cat, k.nombre, k.un, k.target, k.trigger, k.dia, k.sem, k.mes, EST[k.estado] || ""]))];
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, sheet(r1, [11, 7, 10, 9, 24, 10, 44, 44, 40, 12, 24, 11]), "Sesiones"); XLSX.utils.book_append_sheet(wb, sheet(r2, [11, 9, 22, 11, 20, 40, 9, 10, 10, 10, 10, 10, 11]), "KPIs por sesión");
   saveFile(`Base_TeamRoom_Deposito_${today()}.xlsx`, xlsxBlob(wb));
+};
+/* ===== completar el historial: Team Room de los días hábiles (lunes a viernes, sin feriados) que faltan ===== */
+const FERIADOS = ["2026-10-12", "2026-11-09", "2026-11-11", "2026-11-23", "2026-12-07", "2026-12-08", "2026-12-25", "2027-01-01"];   // 11/11: feriado en la provincia de Buenos Aires
+function rnd(seed) { let h = 2166136261; for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; }; }
+function kpisDelDia(t, iso) {
+  const m = Object.values(meses).find(x => (x.dias || []).includes(iso)); if (!m) return { kp: [], m: null };
+  const kp = (cfg.sel[t] || []).map(key => resolve(m, key)).filter(Boolean).map(k => { const xd = vDia(k, iso), xs = vSem(m, k, iso), xm = vMes(m, k, iso);
+    return { nombre: nombreCompleto(k), cat: k.cat, un: k.un, target: k.tgt?.w || "", trigger: k.trg?.w || "", dia: xd?.w || "", sem: xs?.w || "", mes: xm?.w || "", estado: estado(k, xd), estSem: estado(k, xs), estMes: estado(k, xm) }; });
+  return { kp, m };
+}
+$("#fillBtn").onclick = async () => {
+  const t = (cfg.turnos.find(x => /tarde/i.test(x.n)) || {}).n || turnoSel();
+  const hasta = new Date(); hasta.setDate(hasta.getDate() - 1);
+  const desde = new Date(hasta); desde.setMonth(desde.getMonth() - 1); desde.setDate(desde.getDate() + 1);
+  const ya = new Set(todasSesiones().filter(s => s.turno === t).map(s => s.fecha));
+  const dias = [];
+  for (const d = new Date(desde); d <= hasta; d.setDate(d.getDate() + 1)) { const iso = isoDate(d), w = d.getDay(); if (w >= 1 && w <= 5 && !FERIADOS.includes(iso) && !ya.has(iso)) dias.push(iso); }
+  if (!dias.length) { toast(`El historial del turno ${t} ya está completo del ${dm(isoDate(desde))} al ${dm(isoDate(hasta))}`); return; }
+  if (!(await confirmBox("Completar historial", `Se cargan ${dias.length} Team Room del turno ${t} (lunes a viernes, sin feriados) del ${dm(isoDate(desde))} al ${dm(isoDate(hasta))}, con los KPIs de cada día del Excel. Focos (los habituales del turno) y presentes van de ejemplo.`, "Cargar"))) return;
+  const cnt = {}; todasSesiones().filter(s => s.turno === t && s.lider).forEach(s => cnt[s.lider] = (cnt[s.lider] || 0) + 1);
+  const lider = liderDe(t) || Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]?.[0] || "";
+  let ok = 0, local = 0;
+  toast(`Cargando ${dias.length} sesiones…`);
+  for (const iso of dias) {
+    const r = rnd(iso + t), pick = a => a[Math.floor(r() * a.length)];
+    const saf = ["Interacción hombre–máquina", "Uso de EPPs", "Sendas peatonales", "Actos / condiciones inseguras", "Alerta de seguridad"].sort(() => r() - .5).slice(0, 2);
+    const focos = [...saf, "Disponibilidad de flota", pick(["Errores de armado", "Roturas"]), pick(["Ausentismo", "Cambio de turno"])];
+    const tratados = r() < .75 ? [...focos] : focos.slice(0, focos.length - 1);
+    const { kp, m } = kpisDelDia(t, iso);
+    const s = { fecha: iso, hora: `14:${String(5 + Math.floor(r() * 25)).padStart(2, "0")}`, dia: diaDe(iso), turno: t, lider, focos, tratados, presentes: 5 + Math.floor(r() * 5), notas: "",
+      kpis: kp, diaDatos: m ? iso : "", fuente: m ? m.archivo : "", origen: "carga retroactiva", creado: Date.now() + ok + local };
+    (await addSession(s, true)) ? ok++ : local++;
+  }
+  toast(local && dbRef ? `Se cargaron ${ok} en la base compartida y ${local} quedaron en esta compu (se suben solas)` : `Listo: ${ok} Team Room cargadas en el historial`);
+  hTurno = t; renderHist();
 };
 function renderLideres() { const ls = [...new Set(sessions.map(s => s.lider).filter(Boolean))]; $("#lideres").innerHTML = ls.map(l => `<option value="${esc(l)}">`).join(""); }
 $("#manualBtn").onclick = () => { const d = new Date(); optList($("#mTurno"), tNames(), turnoSel()); $("#mFecha").value = `${today()}T${pad(d.getHours())}:${pad(d.getMinutes())}`; $("#mLider").value = sess.lider; $("#mPres").value = ""; $("#mFocos").value = focosTxt().join(", "); $("#mNotas").value = ""; $("#manualDlg").showModal(); };
