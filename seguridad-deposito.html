@@ -64,6 +64,7 @@ header{display:flex;align-items:center;gap:16px;padding:14px 22px;background:lin
 main{padding:18px 22px 40px;display:grid;gap:18px;align-content:start}
 .view[hidden]{display:none!important}
 .view{display:grid;gap:18px}
+.vid{display:block;width:100%;max-height:78vh;background:#000;border-radius:10px}
 /* ---- KPI strip ---- */
 .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}
 .kpi{padding:14px 16px;border-top:3px solid var(--k,var(--acc));border-right:1px solid var(--line)}
@@ -203,6 +204,8 @@ svg text{fill:var(--muted);font:11px var(--body)}
   <button class="sb-btn" data-v="reportan"><span class="ic">🏆</span>Quién reporta</button>
   <div class="sb-sec">COMPORTAMIENTOS</div>
   <button class="sb-btn" data-v="comportamientos"><span class="ic">👷</span>Comportamientos</button>
+  <div class="sb-sec">VIDEOS</div>
+  <button class="sb-btn" data-v="videos"><span class="ic">🎬</span>Videos de seguridad<small>2</small></button>
   <div class="sb-sec">ALERTAS</div>
   <button class="sb-btn" data-v="alertas"><span class="ic">🚨</span>Alertas de seguridad<small id="nAl">0</small></button>
 </aside>
@@ -291,6 +294,13 @@ svg text{fill:var(--muted);font:11px var(--body)}
       <div class="al-grid" id="alGrid"></div>
       <div class="priv al-help" id="alHelp"></div>
     </div></div>
+</section>
+<!-- VIDEOS -->
+<section class="view" data-view="videos" hidden>
+  <div class="panel"><div class="ph"><h3>🎬 Video 1 · Cámara del CD · 29/10/2026 21:28</h3><span class="sub">tocá ⛶ para verlo en pantalla completa</span></div>
+    <div class="pb"><video class="vid" src="videos/seguridad-1.mp4" controls preload="metadata" playsinline></video></div></div>
+  <div class="panel"><div class="ph"><h3>🎬 Video 2 · Cámara del CD · 29/10/2026 21:28</h3><span class="sub">tocá ⛶ para verlo en pantalla completa</span></div>
+    <div class="pb"><video class="vid" src="videos/seguridad-2.mp4" controls preload="metadata" playsinline></video></div></div>
 </section>
 <section class="view" data-view="comportamientos" hidden>
   <div class="panel" id="compBox"></div>
@@ -647,7 +657,7 @@ vw.addEventListener("mousemove", idle);
 })();
 
 /* ---------- navegación y tema ---------- */
-function go(v) { $$(".sb-btn").forEach(b => b.setAttribute("aria-current", b.dataset.v === v)); $$(".view").forEach(s => s.hidden = s.dataset.view !== v); LS.set("view", v); $(".filters").hidden = v === "alertas"; if (v === "resumen") trendChart(filt()); }
+function go(v) { $$(".sb-btn").forEach(b => b.setAttribute("aria-current", b.dataset.v === v)); $$(".view").forEach(s => s.hidden = s.dataset.view !== v); LS.set("view", v); $(".filters").hidden = v === "alertas" || v === "videos"; if (v !== "videos") $$(".vid").forEach(x => x.pause()); if (v === "resumen") trendChart(filt()); }
 $$(".sb-btn").forEach(b => b.onclick = () => go(b.dataset.v));
 function setTheme(t) { document.documentElement.dataset.theme = t; $("#themeBtn").textContent = t === "light" ? "☾ Oscuro" : "☀ Claro"; LS.set("theme", t); }
 $("#themeBtn").onclick = () => { setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light"); heat(filt()); };
