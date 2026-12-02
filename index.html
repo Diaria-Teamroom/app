@@ -1477,6 +1477,21 @@ function rango(k) {
   const mm = String(t.w).replace(/,/g, ".").match(/(-?\d+(?:\.\d+)?)\s*%?\s*(?:-|a|al|–)\s*(-?\d+(?:\.\d+)?)\s*%?/i);
   return mm ? { lo: +mm[1], hi: +mm[2], pct: /%/.test(t.w) } : null;
 }
+/* escala del target: si el target está con formato % (ej. 0.41% = 0.0041) y los valores del día
+   están cargados como número (ej. 0.07 = 0.07 %), se lleva el target a la misma escala para comparar */
+function escTgt(k) {
+  if (k._esc != null) return k._esc;
+  const t = k.tgt?.v, tp = /%/.test(k.tgt?.w || ""), vp = /%/.test(k.zd || k.zs || "");
+  let f = 1;
+  if (isNum(t) && t !== 0 && tp !== vp) {
+    const vs = Object.values(k.d || {}).map(c => c && c.v).filter(v => isNum(v) && v !== 0).map(Math.abs).sort((a, b) => a - b);
+    const med = vs.length ? vs[Math.floor(vs.length / 2)] : null, alt = tp ? 100 : 0.01;
+    if (med != null) { const d = q => Math.abs(Math.log(med / Math.abs(t * q))); if (d(alt) < d(1)) f = alt; }
+  }
+  return k._esc = f;
+}
+const tgtV = k => isNum(k.tgt?.v) ? k.tgt.v * escTgt(k) : k.tgt?.v;
+const trgV = k => isNum(k.trg?.v) ? k.trg.v * escTgt(k) : k.trg?.v;
 function estado(k, x) {
   if (!x || !isNum(x.v)) return "sd";
   const u = reglaUser(k); if (u === "none") return "sd";
@@ -1486,12 +1501,12 @@ function estado(k, x) {
     if (u === "up") return vv >= r.lo ? "ok" : "adf";
     if (u === "down") return vv <= r.hi ? "ok" : "adf";
     return vv >= r.lo && vv <= r.hi ? "ok" : "adf"; }
-  const t = k.tgt?.v; if (!isNum(t)) return "sd";
+  const t = tgtV(k); if (!isNum(t)) return "sd";
   const up = sentido(k) === "up";
   return (up ? v >= t : v <= t) ? "ok" : "adf";
 }
 /* fuera de trigger: para ofrecer ADF en vez de 5 Por Qué */
-function fueraTrigger(k, x) { const g = k.trg?.v; if (!x || !isNum(x.v) || !isNum(g)) return false; return sentido(k) === "up" ? x.v < g : x.v > g; }
+function fueraTrigger(k, x) { const g = trgV(k); if (!x || !isNum(x.v) || !isNum(g)) return false; return sentido(k) === "up" ? x.v < g : x.v > g; }
 const EST = { ok: "Cumple", warn: "Desvío", adf: "No cumple", sd: "Sin target" };
 const colorEst = e => ({ ok: "var(--green)", warn: "var(--orange)", adf: "var(--red)", sd: "var(--dim)" }[e]);
 const tw = x => x ? tidy(x.w) : "–";
@@ -1507,7 +1522,7 @@ const nombreCompleto = k => k.nombre + (k.sub ? ` · ${k.sub}` : "");
 function spark(m, k, iso, w = 220, h = 38) {
   const pts = m.dias.filter(i => i <= iso && isNum(k.d[i]?.v)).map(i => ({ i, v: k.d[i].v }));
   if (pts.length < 2) return `<svg class="spark" viewBox="0 0 ${w} ${h}"></svg>`;
-  const t = k.tgt?.v, vs = pts.map(p => p.v).concat(isNum(t) ? [t] : []);
+  const t = tgtV(k), vs = pts.map(p => p.v).concat(isNum(t) ? [t] : []);
   let lo = Math.min(...vs), hi = Math.max(...vs); if (hi === lo) { hi += 1; lo -= 1; }
   const all = m.dias.filter(i => i <= iso), X = i => 4 + (w - 8) * (all.indexOf(i) / Math.max(1, all.length - 1)), Y = v => 4 + (h - 8) * (1 - (v - lo) / (hi - lo));
   const line = pts.map((p, j) => `${j ? "L" : "M"}${X(p.i).toFixed(1)},${Y(p.v).toFixed(1)}`).join("");
@@ -1601,7 +1616,7 @@ function kpiCardSem(m, k, w) {
   let mini = "";
   if (!k.soloSemanal) mini = spark(m, k, hasta);
   else { const pts = sems.map((x, j) => ({ j, v: vSem(m, k, x.dias[0]) })).filter(p => p.v && isNum(p.v.v));
-    if (pts.length > 1) { const W2 = 220, H2 = 38, t = k.tgt?.v, vs = pts.map(p => p.v.v).concat(isNum(t) ? [t] : []); let lo = Math.min(...vs), hi = Math.max(...vs); if (hi === lo) { hi += 1; lo -= 1; }
+    if (pts.length > 1) { const W2 = 220, H2 = 38, t = tgtV(k), vs = pts.map(p => p.v.v).concat(isNum(t) ? [t] : []); let lo = Math.min(...vs), hi = Math.max(...vs); if (hi === lo) { hi += 1; lo -= 1; }
       const X = j => 4 + (W2 - 8) * j / Math.max(1, sems.length - 1), Y = v => 4 + (H2 - 8) * (1 - (v - lo) / (hi - lo));
       mini = `<svg class="spark" viewBox="0 0 ${W2} ${H2}" preserveAspectRatio="none" aria-hidden="true">${isNum(t) ? `<line x1="4" x2="${W2 - 4}" y1="${Y(t)}" y2="${Y(t)}" stroke="#ff4f58" stroke-opacity=".55" stroke-dasharray="4 3" stroke-width="1"/>` : ""}<path d="${pts.map((p, n) => `${n ? "L" : "M"}${X(p.j).toFixed(1)},${Y(p.v.v).toFixed(1)}`).join("")}" fill="none" stroke="#16dcf7" stroke-width="1.8" vector-effect="non-scaling-stroke"/>${pts.map(p => `<circle cx="${X(p.j)}" cy="${Y(p.v.v)}" r="${sems[p.j] === w ? 3.4 : 1.8}" fill="${colorEst(estado(k, p.v))}"/>`).join("")}</svg>`; } }
   return `<div class="kpi ${e}" data-zoom="${esc(k.key)}" title="Tocá para ver el gráfico grande"><div class="nm">${esc(k.nombre)}</div>${k.sub ? `<div class="sub2">${esc(k.sub)}</div>` : ""}
@@ -2324,8 +2339,8 @@ function renderZoom() {
 const ZC = { ok: "#27e58a", warn: "#ff8c25", adf: "#ff4f58", sd: "#5975a5" }, ZT = { ok: "#9bf7c6", warn: "#ffd0a1", adf: "#ffb6ba", sd: "#9ab0d2" };
 function zoomEscala(k, vals) {
   const r = rango(k), f = r && r.pct && vals.every(v => Math.abs(v) <= 2) ? 100 : 1;
-  const refs = r ? [r.lo / f, r.hi / f] : isNum(k.tgt?.v) ? [k.tgt.v] : [];
-  const all = vals.concat(refs, isNum(k.trg?.v) ? [k.trg.v] : []); let lo = Math.min(...all), hi = Math.max(...all);
+  const refs = r ? [r.lo / f, r.hi / f] : isNum(k.tgt?.v) ? [tgtV(k)] : [];
+  const all = vals.concat(refs, isNum(k.trg?.v) ? [trgV(k)] : []); let lo = Math.min(...all), hi = Math.max(...all);
   if (lo > 0 && lo < hi * 0.5) lo = 0; const pad = (hi - lo || Math.abs(hi) || 1) * 0.12; hi += pad; if (lo !== 0) lo -= pad;
   return { lo, hi, refs };
 }
@@ -2336,7 +2351,7 @@ function zoomEjes(k, s, W, H, L, R, T, B) {
   const st = esHora ? 1 / 24 / 4 * Math.max(1, Math.round(raw * 96)) : step;
   for (let v = Math.ceil(s.lo / st) * st; v <= s.hi + 1e-9; v += st) { g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1d2d47"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${esc(fmtLike(+v.toFixed(10), k.zd || k.zs))}</text>`; }
   s.refs.forEach(v => g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ff4f58" stroke-width="1.6" stroke-dasharray="7 5"/>`);
-  if (isNum(k.trg?.v)) g += `<line x1="${L}" x2="${W - R}" y1="${Y(k.trg.v)}" y2="${Y(k.trg.v)}" stroke="#ff8c25" stroke-width="1.2" stroke-dasharray="2 4"/>`;
+  if (isNum(k.trg?.v)) g += `<line x1="${L}" x2="${W - R}" y1="${Y(trgV(k))}" y2="${Y(trgV(k))}" stroke="#ff8c25" stroke-width="1.2" stroke-dasharray="2 4"/>`;
   return { g, Y };
 }
 function zoomDias(m, k) {
