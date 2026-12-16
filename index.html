@@ -1234,7 +1234,8 @@ async function initStore() {
         if (!rem || (loc && (loc.cargado || 0) > (rem.cargado || 0))) { merged[mk] = loc; if (sbAdmin || !sb) pushMes(mk); }
       });
       if (JSON.stringify(merged) === JSON.stringify(meses)) return;
-      meses = merged; LS.set("meses", meses); renderAll();
+      const seguir = enUltimo();
+      meses = merged; LS.set("meses", meses); if (seguir) irAlUltimo(); renderAll();
     });
   } catch (e) { dbRef = null; }
 }
@@ -1399,6 +1400,13 @@ function diaDefault(m) {
   const good = m.dias.filter(i => m.kpis.filter(k => k.d[i] != null).length >= withAny * .5);
   return good[good.length - 1] || diasConDato(m).slice(-1)[0] || m.dias[0];
 }
+/* último mes y último día cargado */
+function irAlUltimo() {
+  const mk = Object.keys(meses).sort().pop(); if (!mk) return;
+  view.mk = mk; view.dia = diaDefault(meses[mk]); view.semSel = ""; saveView();
+}
+/* true si se está mirando lo último; si alguien eligió a mano un día anterior, no se lo mueve */
+const enUltimo = () => { const mk = Object.keys(meses).sort().pop(); return !mk || (view.mk === mk && view.dia === diaDefault(meses[mk])); };
 function ensureView() {
   const mks = Object.keys(meses).sort();
   if (!meses[view.mk]) view.mk = mks[mks.length - 1] || "";
@@ -2389,7 +2397,7 @@ function zoomSemanas(m, k) {
     <div class="zleg"><span><i style="background:#ff4f58"></i>Target ${esc(tw(k.tgt))}</span><span>Barra verde cumple · roja no cumple · la semana en curso va más fuerte</span></div>`;
 }
 
-Object.keys(TABLES).forEach(renderTable); bindFields(); renderAll(); renderLideres();
+Object.keys(TABLES).forEach(renderTable); bindFields(); irAlUltimo(); renderAll(); renderLideres();
 setInterval(renderClock, 15000);
 initAdmin(); initStore(); initLink();
 /* ===== ingreso de administrador ===== */
