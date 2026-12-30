@@ -784,9 +784,9 @@ html.gate-lock #gate-out{display:none}
     <div class="card-head"><h2><span class="ico"><svg viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></span>Archivo de KPIs</h2><span id="srcBadge"></span></div>
     <div class="card-body">
       <div class="src">
-        <label class="drop" id="drop"><input type="file" id="file" accept=".xlsx,.xlsm,.xls" hidden>Cargar Excel<small>DASHBOARD WAREHOUSE o 10_KPI_WH · tocá o arrastrá el archivo</small></label>
+        <label class="drop" id="drop"><input type="file" id="file" accept=".xlsx,.xlsm,.xls" hidden>Cargar Excel<small>10_KPI_WH · tocá o arrastrá el archivo</small></label>
         <div class="grid">
-          <p class="hint" style="margin:0">Se lee la solapa <b style="color:var(--text)">DASHBOARD</b> del Excel anual (o <b style="color:var(--text)">Diaria de Logística</b> de los mensuales): cada día, las columnas SEM del Excel y el mes como promedio de los días cargados. Los valores se muestran como están en el archivo. Cada mes queda guardado aparte, con sus propios KPIs: al subir el archivo de un mes nuevo se agrega, y si subís de nuevo el mismo mes se actualiza.</p>
+          <p class="hint" style="margin:0">Se lee solo la solapa <b style="color:var(--text)">Diaria de Logística</b>: cada día, las columnas SEM del Excel y el mes como promedio de los días cargados. Los valores se muestran como están en el archivo. Cada mes queda guardado aparte, con sus propios KPIs: al subir el archivo de un mes nuevo se agrega, y si subís de nuevo el mismo mes se actualiza.</p>
           <div id="linkBox"></div>
           <div id="mesesBox"></div>
         </div>
@@ -1292,79 +1292,8 @@ function fmtLike(v, z) {
   if (/F400|AM\/PM/i.test(z)) z = "h:mm";
   try { return norm(XLSX.SSF.format(z, v)); } catch (e) { return String(+v.toFixed(2)); }
 }
-/* Excel anual (DASHBOARD WAREHOUSE AAAA): todo el año en la solapa DASHBOARD, un bloque por mes
-   (días + SEM + META + MTD + GAP). Devuelve un mes por cada bloque que ya tenga datos. */
-function parseAnual(wb, fileName, shName) {
-  const ws = wb.Sheets[shName], rg = XLSX.utils.decode_range(ws["!ref"]);
-  const at = (r, c) => ws[XLSX.utils.encode_cell({ r, c })];
-  let hr = -1, kc = -1;
-  for (let r = rg.s.r; r <= Math.min(rg.e.r, 40) && hr < 0; r++) for (let c = rg.s.c; c <= Math.min(rg.e.c, 10); c++) { const x = at(r, c); if (x && x.t === "s" && /^(item|kpi)$/i.test(norm(x.v))) { hr = r; kc = c; break; } }
-  if (hr < 0) throw new Error("No encontré la fila con el encabezado ITEM en la solapa " + shName);
-  const cols = { un: -1, trg: -1, tgt: -1, per: -1 }, bloques = []; let b = null;
-  for (let c = kc + 1; c <= rg.e.c; c++) {
-    const x = at(hr, c); if (!x) continue;
-    let iso = null;
-    if (x.t === "n" && x.v > 40000 && x.v < 60000) iso = serialISO(x.v); else if (x.t === "d") iso = isoDate(x.v);
-    if (iso) { const mk = iso.slice(0, 7); if (!b || b.mk !== mk) bloques.push(b = { mk, dias: [], semanas: [], buf: [], meta: -1, mtd: -1 }); b.dias.push({ c, iso }); b.buf.push(iso); continue; }
-    if (x.t !== "s") continue;
-    const t = norm(x.v).toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    if (/^SEM\s*\d+/.test(t) && b) { b.semanas.push({ id: t.replace(/\s+/g, ""), c, dias: b.buf }); b.buf = []; }
-    else if (t === "META" && b) b.meta = c; else if (t === "MTD" && b) b.mtd = c;
-    else if (t === "UN" || t === "UM") cols.un = c; else if (t === "TRIGGER" || t === "DISPARADOR") cols.trg = c;
-    else if (t === "TARGET") cols.tgt = c; else if (t === "PERIODO") cols.per = c;
-  }
-  if (!bloques.length) throw new Error("No encontré columnas con fechas en el encabezado");
-  const calc = wb.Sheets[wb.SheetNames.find(n => /^targets?$/i.test(norm(n))) || ""];
-  const filas = []; let cat = "";
-  const occ = {};
-  for (let r = hr + 1; r <= rg.e.r; r++) {
-    const cx = kc > 0 ? at(r, kc - 1) : null;
-    if (cx && cx.t === "s" && norm(cx.v)) cat = norm(cx.v).toUpperCase();
-    const nx = at(r, kc); if (!nx || nx.t !== "s" || !norm(nx.v)) continue;
-    const nombre = norm(nx.v); if (/^(kpi|item)$/i.test(nombre)) continue;
-    const bk = (cat || "GENERAL") + "|" + nombre; occ[bk] = (occ[bk] ?? -1) + 1;
-    // SUMA o PROMEDIO: la columna CÁLCULO de TARGETS, en la fila a la que apunta el TARGET
-    let agg = "";
-    const tc = cols.tgt >= 0 ? at(r, cols.tgt) : null, ref = tc && tc.f && String(tc.f).match(/TARGETS!\$?[A-Z]+\$?(\d+)/i);
-    if (ref && calc) { const o = calc[XLSX.utils.encode_cell({ r: +ref[1] - 1, c: 14 })]; const v = o && norm(o.v).toUpperCase(); if (v === "SUMA") agg = "sum"; else if (v === "PROMEDIO") agg = "avg"; }
-    filas.push({ r, cat: cat || "GENERAL", nombre, occ: occ[bk], key: bk + "|" + occ[bk], agg,
-      per: cols.per >= 0 ? norm(at(r, cols.per)?.v).toUpperCase() : "" });
-  }
-  const pick = (r, c) => { if (c < 0) return null; const o = cellOut(at(r, c)); return o ? { v: o.v, w: o.w } : null; };
-  const out = [];
-  bloques.forEach(bl => {
-    const kpis = filas.map(f => {
-      const d = {}, sm = {}; let zd = "", zs = "";
-      bl.dias.forEach(({ c, iso }) => { const o = cellOut(at(f.r, c)); if (o) { d[iso] = { v: o.v, w: o.w }; } const z = at(f.r, c)?.z; if (z && (z !== "General" || !zd)) zd = z; });
-      bl.semanas.forEach(({ c, id }) => { const o = cellOut(at(f.r, c)); if (o) { sm[id] = { v: o.v, w: o.w }; if (o.z && (o.z !== "General" || !zs)) zs = o.z; } });
-      return { key: f.key, cat: f.cat, nombre: f.nombre, occ: f.occ, un: cols.un >= 0 ? (cellOut(at(f.r, cols.un))?.w || "") : "",
-        trg: pick(f.r, cols.trg), tgt: pick(f.r, bl.meta) || (f.agg === "sum" ? null : pick(f.r, cols.tgt)), mtd: pick(f.r, bl.mtd), zd, zs, d, s: sm, agg: f.agg };
-    });
-    // sin CÁLCULO en TARGETS: mismo criterio que con los archivos mensuales (cómo da cada SEM)
-    kpis.forEach(k => { if (k.agg) return;
-      const vote = { sum: 0, avg: 0, other: 0 };
-      bl.semanas.forEach(w => { const sv = k.s[w.id]?.v, vals = w.dias.map(i => k.d[i]?.v).filter(isNum); if (!isNum(sv) || !vals.length) return;
-        const sum = vals.reduce((a, c) => a + c, 0), avg = sum / vals.length;
-        if (Math.abs(sum - sv) < 1e-6 && Math.abs(avg - sv) > 1e-6) vote.sum++; else if (Math.abs(avg - sv) < 1e-4 * Math.max(1, Math.abs(sv))) vote.avg++; else if (Math.abs(sum - sv) > 1e-6) vote.other++; });
-      k.agg = vote.sum > vote.avg && vote.sum >= vote.other ? "sum" : vote.avg >= vote.other && vote.avg > 0 ? "avg" : vote.other > 0 ? "other" : ""; });
-    if (!kpis.some(k => Object.keys(k.d).length)) return;        // mes todavía sin datos diarios: no se agrega
-    const byCat = {}; kpis.forEach(k => (byCat[k.cat] = byCat[k.cat] || []).push(k));
-    Object.values(byCat).forEach(list => {
-      const dup = new Set(list.filter(k => k.occ > 0).map(k => k.nombre)); if (!dup.size) return;
-      let pend = [];
-      list.forEach(k => { pend.push(k); const m = k.nombre.match(/\((turno [^)]+)\)/i); if (m) { const lab = m[1].toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase()); pend.forEach(p => { if (dup.has(p.nombre)) p.sub = lab; }); pend = []; } });
-    });
-    const [y, m] = bl.mk.split("-").map(Number);
-    out.push({ mk: bl.mk, mes: MESES[m - 1].toUpperCase(), anio: y, archivo: fileName, hoja: shName, cargado: Date.now(), disparador: "", anual: true,
-      semRows: [], semCols: [], dias: bl.dias.map(d => d.iso), semanas: bl.semanas.map(w => ({ id: w.id, dias: w.dias })),
-      semanal: kpis.filter((k, i) => /SEMANAL/.test(filas[i].per)).map(k => k.key), kpis });
-  });
-  return out;
-}
 function parseDiaria(wb, fileName) {
   const shName = wb.SheetNames.find(n => /diaria\s*de\s*log/i.test(n)) || wb.SheetNames.find(n => /diaria/i.test(n));
-  const shAnual = wb.SheetNames.find(n => /^dashboard/i.test(norm(n)));
-  if (!shName && shAnual) return parseAnual(wb, fileName, shAnual);
   if (!shName) throw new Error("No encontré la solapa Diaria de Logística");
   const ws = wb.Sheets[shName], rg = XLSX.utils.decode_range(ws["!ref"]);
   const at = (r, c) => ws[XLSX.utils.encode_cell({ r, c })];
@@ -1721,7 +1650,7 @@ function renderTablero() {
   if (!m) { $("#kSrc").innerHTML = ""; $("#kSum").innerHTML = ""; $("#tMatCard").hidden = true; $("#kpiGrid").innerHTML = `<div class="empty" style="grid-column:1/-1">Cargá el Excel de KPIs para ver los indicadores del turno. <button class="btn sm cyan" data-go="indicadores" style="margin-left:8px">Cargar Excel</button></div>`; }
   else {
     const keys = cfg.sel[t] || [], cnt = { ok: 0, warn: 0, adf: 0, sd: 0 };
-    $("#kSrc").innerHTML = `${m.anual ? "Dashboard Warehouse" : "Diaria de Logística"} · <b style="color:var(--text)">${esc(mesLabel(m))}</b> · día ${esc(diaDe(view.dia))} ${esc(dmy(view.dia))}`;
+    $("#kSrc").innerHTML = `Diaria de Logística · <b style="color:var(--text)">${esc(mesLabel(m))}</b> · día ${esc(diaDe(view.dia))} ${esc(dmy(view.dia))}`;
     $("#kpiGrid").innerHTML = keys.length ? keys.map(key => {
       const k = resolve(m, key);
       if (!k) { const [c, n] = key.split("|"); return `<div class="kpi"><div class="cat">${esc(c)}</div><div class="nm">${esc(n)}</div><div class="hint">No está en el archivo de ${esc(mesLabel(m))}</div></div>`; }
@@ -1814,7 +1743,7 @@ function renderDiaria() {
   if (!semsConDias.some(w => w.id === view.semSel)) view.semSel = semAct;
   const semSel = view.per === "sem" ? view.semSel : semAct, wAct = m.semanas.find(w => w.id === semSel);
   $("#dSemPick").hidden = view.per !== "sem";
-  $("#dSemAviso").hidden = !(view.per === "sem" && !m.anual && !(m.semRows && m.semRows.length));
+  $("#dSemAviso").hidden = !(view.per === "sem" && !(m.semRows && m.semRows.length));
   $("#dSemPick").innerHTML = view.per !== "sem" ? "" : `<span class="lab" style="margin-right:4px">Ver semana</span>` + semsConDias.map(w => `<button class="tab" style="min-height:34px;padding:0 12px;font-size:13px" aria-selected="${w.id === semSel}" data-w="${w.id}">${esc(w.id)} <small style="opacity:.7;font-weight:600">${esc(dm(w.dias[0]))}–${esc(dm(w.dias[w.dias.length - 1]))}</small></button>`).join("");
   $$("#dSemPick .tab").forEach(b => b.onclick = () => { view.semSel = b.dataset.w; saveView(); renderDiaria(); });
   const refVal = k => view.per === "dia" ? vDia(k, view.dia) : view.per === "sem" ? (wAct ? vSem(m, k, wAct.dias[0]) : null) : vMes(m, k, hasta);
@@ -1847,7 +1776,7 @@ function renderDiaria() {
   $$("#matrix tr.kr").forEach(r => r.onclick = () => { openRow = openRow === r.dataset.k ? "" : r.dataset.k; renderDiaria(); });
   $$("#matrix [data-dir]").forEach(s => { s.onclick = e => e.stopPropagation(); s.onchange = () => { const k = m.kpis.find(x => x.key === s.dataset.dir); if (s.value) cfg.dir[nkey(k.nombre)] = s.value; else delete cfg.dir[nkey(k.nombre)]; saveCfg(); renderAll(); }; });
   $$("#matrix [data-addt]").forEach(b => b.onclick = e => { e.stopPropagation(); toggleSel(b.dataset.addt, b.dataset.key); });
-  $("#dNote").innerHTML = `Valores tal cual la solapa ${m.anual ? "DASHBOARD" : "Diaria de Logística"} (${esc(m.archivo)}). Las SEM son las columnas SEM de la Diaria; el Mes es el promedio de los días cargados${view.per === "mes" ? "" : " hasta el " + esc(dm(hasta))} (en seguridad y horas extras totales, la suma, como el Excel). <i class="aprox">*</i> calculado de los días porque la celda SEM está vacía · <i class="aprox">≈</i> promedio simple, el Excel lo calcula de otra forma. Tocá una fecha para ver solo ese día. Tocá un KPI para agregarlo a la Team Room de un turno.`;
+  $("#dNote").innerHTML = `Valores tal cual la solapa Diaria de Logística (${esc(m.archivo)}). Las SEM son las columnas SEM de la Diaria; el Mes es el promedio de los días cargados${view.per === "mes" ? "" : " hasta el " + esc(dm(hasta))} (en seguridad y horas extras totales, la suma, como el Excel). <i class="aprox">*</i> calculado de los días porque la celda SEM está vacía · <i class="aprox">≈</i> promedio simple, el Excel lo calcula de otra forma. Tocá una fecha para ver solo ese día. Tocá un KPI para agregarlo a la Team Room de un turno.`;
 }
 function detalle(m, k) {
   if (k.soloSemanal) return `<span class="hint">Este KPI está solo en la solapa Semanal: los valores son los de esa solapa, tal cual.</span>`;
@@ -1976,14 +1905,10 @@ async function readFile(f, silent) {
   try {
     const buf = await f.arrayBuffer();
     const wb = XLSX.read(new Uint8Array(buf), { type: "array", cellDates: false, cellNF: true, cellText: true });
-    const res = parseDiaria(wb, f.name), lista = Array.isArray(res) ? res : [res];
-    if (!lista.length) { if (!silent) toast(`${f.name}: todavía no tiene datos diarios cargados. Se sigue mostrando lo anterior.`); return true; }
-    let nuevo = false;
-    for (const d of lista) { nuevo = nuevo || !meses[d.mk]; meses[d.mk] = d; await pushMes(d.mk); }
-    const d = lista[lista.length - 1];
-    view.mk = d.mk; view.dia = diaDefault(d); saveView(); renderAll();
+    const d = parseDiaria(wb, f.name), nuevo = !meses[d.mk];
+    meses[d.mk] = d; view.mk = d.mk; view.dia = diaDefault(d); saveView(); await pushMes(d.mk); renderAll();
     const sel = Object.values(cfg.sel).flat(), ok = sel.filter(k => resolve(d, k)).length;
-    toast(`${lista.length > 1 ? lista.length + " meses" : mesLabel(d)} ${nuevo ? "cargado" : "actualizado"}${lista.length > 1 ? " (a la vista " + mesLabel(d) + ")" : ""}: ${d.kpis.length} KPIs · ${ok}/${sel.length} indicadores de los turnos encontrados`);
+    toast(`${mesLabel(d)} ${nuevo ? "cargado" : "actualizado"}: ${d.kpis.length} KPIs · ${ok}/${sel.length} indicadores de los turnos encontrados`);
     return true;
   } catch (e) { toast(e && e.message ? e.message : "No se pudo leer el archivo"); return false; }
 }
@@ -2014,8 +1939,7 @@ async function kpiDeCarpeta(dir) {
       if (en.kind === "file" && /\.(xlsx|xlsm|xls)$/i.test(n) && !n.startsWith("~$")) {
         const m = n.match(/^\s*(\d{1,2})\D/), norm = n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, " ").toUpperCase();
         const y = n.match(/(20\d{2})/);
-        if (norm.includes("DASHBOARD WAREHOUSE")) out.push({ n, mes: 13, anio: y ? +y[1] : new Date().getFullYear(), f: await en.getFile() });   // anual: va antes que los mensuales del mismo año
-        else if (m && +m[1] >= 1 && +m[1] <= 12 && norm.includes("KPI WH")) out.push({ n, mes: +m[1], anio: y ? +y[1] : new Date().getFullYear(), f: await en.getFile() });
+        if (m && +m[1] >= 1 && +m[1] <= 12 && norm.includes("KPI WH")) out.push({ n, mes: +m[1], anio: y ? +y[1] : new Date().getFullYear(), f: await en.getFile() });
       } else if (en.kind === "directory" && nivel < 1) await recorrer(en, nivel + 1);
     }
   };
@@ -2030,7 +1954,7 @@ async function actualizar(interactivo, soloSiCambio) {
     if (p !== "granted") { toast("Sin permiso para leer"); renderLink(); return; }
     if (linkH.kind === "directory") {
       const lista = await kpiDeCarpeta(linkH);
-      if (!lista.length) { toast(`En “${linkH.name}” no encontré archivos NN_KPI_WH ni DASHBOARD WAREHOUSE. Si es de OneDrive: clic derecho → “Mantener siempre en este dispositivo”.`); renderLink(); return; }
+      if (!lista.length) { toast(`En “${linkH.name}” no encontré archivos NN_KPI_WH. Si es de OneDrive: clic derecho → “Mantener siempre en este dispositivo”.`); renderLink(); return; }
       const mods = (linkInfo && linkInfo.mods) || {}, nuevo = lista[0];
       const viejos = lista.slice(1).filter(x => mods[x.n] !== undefined && mods[x.n] !== x.f.lastModified);
       const leerNuevo = !soloSiCambio || mods[nuevo.n] !== nuevo.f.lastModified;
